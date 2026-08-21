@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: nexus-ai-assistant
+    runtime: docker
+    dockerfilePath: Dockerfile
+    plan: free
+    region: oregon
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-1.5-flash
+      - key: EMBEDDING_MODEL
+        value: models/text-embedding-004
+      - key: CHROMA_PERSIST_DIRECTORY
+        value: ./data/chroma_db
+    disk:
+      name: chroma-storage
+      mountPath: /app/backend/data/chroma_db
+      sizeGB: 1
