@@ -16,7 +16,8 @@ import {
   Check,
   ArrowRight,
   Clock,
-  Layers
+  Layers,
+  Code2
 } from 'lucide-react';
 import {
   chatWithAgent,
@@ -37,11 +38,11 @@ interface ChatMessage {
 }
 
 const AGENT_PROMPTS = [
-  { label: "Order Status", text: "Where is my order ORD-1001 and is it eligible for return?" },
-  { label: "Return Policy", text: "What is the return window and how are return shipping fees handled?" },
-  { label: "Multi-Tool Reasoning", text: "What will be my refund for ORD-1001 if we deduct a $5 return shipping fee?" },
-  { label: "Non-Refundable Check", text: "Can my order ORD-1004 with the engraved pendant be returned?" },
-  { label: "Math Calculation", text: "Calculate 199.99 * 0.85 for a 15% VIP discount" },
+  { label: "RAG Refund Period", text: "What is the refund period?" },
+  { label: "Calculator %", text: "What is 18% of ₹42,500?" },
+  { label: "Order Status", text: "What is the status of ORD-1002?" },
+  { label: "Multi-Tool Reasoning", text: "What is our refund policy and what would a 10% refund be for ORD-1002?" },
+  { label: "Unknown Knowledge", text: "What is your drone delivery warranty policy on Mars?" },
   { label: "Direct Greeting", text: "Hello! What tasks can you assist me with?" }
 ];
 
@@ -50,7 +51,7 @@ export function AgentChat() {
     {
       id: 'welcome',
       sender: 'agent',
-      text: "Hello! I am **Nexus**, your intelligent e-commerce assistant powered by LangGraph.\n\nI can automatically select and execute tools to search policies (`document_search`), look up customer orders (`order_lookup`), or perform mathematical calculations (`calculator`). How may I assist you today?",
+      text: "Hello! I am **Nexus**, your intelligent e-commerce assistant powered by LangGraph.\n\nI can autonomously select and orchestrate tools for document search (`document_search`), order tracking (`order_lookup`), and mathematical calculations (`calculator`). How can I assist you today?",
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     }
   ]);
@@ -61,6 +62,7 @@ export function AgentChat() {
   const [toolsList, setToolsList] = useState<AgentToolInfo[]>([]);
   const [showToolsDrawer, setShowToolsDrawer] = useState(false);
   const [expandedTools, setExpandedTools] = useState<Record<string, boolean>>({});
+  const [showRawPayloads, setShowRawPayloads] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     fetchTools();
@@ -104,7 +106,6 @@ export function AgentChat() {
       };
 
       setMessages(prev => [...prev, agentMessage]);
-      // Auto-expand the newly executed tools
       if (res.tool_calls_executed.length > 0) {
         setExpandedTools(prev => ({ ...prev, [agentMessage.id]: true }));
       }
@@ -123,6 +124,111 @@ export function AgentChat() {
 
   const toggleToolExpand = (msgId: string) => {
     setExpandedTools(prev => ({ ...prev, [msgId]: !prev[msgId] }));
+  };
+
+  const toggleRawPayload = (msgId: string) => {
+    setShowRawPayloads(prev => ({ ...prev, [msgId]: !prev[msgId] }));
+  };
+
+  const renderCleanToolSummary = (tc: ToolExecutionRecord, idx: number) => {
+    if (tc.tool_name === 'document_search') {
+      const sourcesCount = (tc.tool_output.match(/\[Source \d+\]/g) || []).length;
+      const docTitles = Array.from(tc.tool_output.matchAll(/Document:\s*([^\n]+)/g)).map(m => m[1].trim());
+      const uniqueDocs = Array.from(new Set(docTitles));
+
+      return (
+        <div key={idx} className="bg-slate-900/90 border border-blue-500/30 rounded-xl p-3 space-y-1.5 shadow-sm">
+          <div className="flex items-center justify-between text-xs">
+            <div className="flex items-center gap-2 font-semibold text-blue-300">
+              <Search className="w-3.5 h-3.5 text-blue-400" />
+              <span>🔎 Document Search</span>
+            </div>
+            <span className="px-2 py-0.5 rounded-full bg-blue-950/70 text-blue-300 text-[10px] border border-blue-800/50 font-medium">
+              {sourcesCount > 0 ? `${sourcesCount} sources retrieved` : 'No matches'}
+            </span>
+          </div>
+          {uniqueDocs.length > 0 && (
+            <div className="text-[11px] text-slate-400 flex flex-wrap items-center gap-1.5 pt-0.5">
+              <span className="text-slate-500 font-medium">Referenced:</span>
+              {uniqueDocs.map((title, i) => (
+                <span key={i} className="px-2 py-0.5 bg-slate-850 rounded text-slate-300 border border-slate-700/60 text-[10px] font-medium">
+                  {title}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    if (tc.tool_name === 'order_lookup') {
+      const orderMatch = tc.tool_output.match(/Order ID:\s*([^\n]+)/);
+      const statusMatch = tc.tool_output.match(/Status:\s*([^\n]+)/);
+      const totalMatch = tc.tool_output.match(/Total Amount:\s*([^\n]+)/);
+      const customerMatch = tc.tool_output.match(/Customer:\s*([^\n]+)/);
+
+      const orderId = orderMatch ? orderMatch[1] : (tc.tool_input.order_id || 'ORD');
+      const status = statusMatch ? statusMatch[1] : 'Found';
+      const total = totalMatch ? totalMatch[1] : '';
+      const customer = customerMatch ? customerMatch[1] : '';
+
+      return (
+        <div key={idx} className="bg-slate-900/90 border border-purple-500/30 rounded-xl p-3 space-y-1.5 shadow-sm">
+          <div className="flex items-center justify-between text-xs">
+            <div className="flex items-center gap-2 font-semibold text-purple-300">
+              <Package className="w-3.5 h-3.5 text-purple-400" />
+              <span>📦 Order Lookup</span>
+            </div>
+            <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+              status.toLowerCase().includes('delivered')
+                ? 'bg-emerald-950/70 text-emerald-300 border-emerald-800/50'
+                : status.toLowerCase().includes('transit')
+                ? 'bg-indigo-950/70 text-indigo-300 border-indigo-800/50'
+                : 'bg-amber-950/70 text-amber-300 border-amber-800/50'
+            }`}>
+              Status: {status}
+            </span>
+          </div>
+          <div className="text-[11px] text-slate-300 grid grid-cols-2 gap-2 pt-0.5">
+            <div>Order: <strong className="text-slate-100 font-mono">{orderId}</strong></div>
+            {total && <div>Total: <strong className="text-emerald-400 font-mono">{total}</strong></div>}
+          </div>
+          {customer && (
+            <div className="text-[10px] text-slate-400">
+              Customer: {customer}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    if (tc.tool_name === 'calculator') {
+      const exprText = tc.tool_output.includes('=') ? tc.tool_output : `${tc.tool_input.expression || ''} = ${tc.tool_output}`;
+
+      return (
+        <div key={idx} className="bg-slate-900/90 border border-amber-500/30 rounded-xl p-3 space-y-1 shadow-sm">
+          <div className="flex items-center justify-between text-xs">
+            <div className="flex items-center gap-2 font-semibold text-amber-300">
+              <Calculator className="w-3.5 h-3.5 text-amber-400" />
+              <span>🧮 Calculator</span>
+            </div>
+            <span className="px-2 py-0.5 rounded-full bg-amber-950/70 text-amber-300 text-[10px] border border-amber-800/50 font-mono">
+              Evaluated
+            </span>
+          </div>
+          <div className="text-xs font-mono font-bold text-amber-200 bg-slate-950/80 p-2 rounded-lg border border-slate-800/80">
+            {exprText}
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div key={idx} className="bg-slate-900/90 border border-slate-800 rounded-xl p-3 text-xs space-y-1">
+        <div className="font-bold text-slate-300">{tc.tool_name}</div>
+        <div className="text-slate-400 font-mono">{tc.tool_output}</div>
+      </div>
+    );
   };
 
   const renderToolIcon = (toolName: string) => {
@@ -194,6 +300,7 @@ export function AgentChat() {
           const isAgent = msg.sender === 'agent';
           const hasTools = (msg.toolCalls && msg.toolCalls.length > 0);
           const isToolsExpanded = expandedTools[msg.id] ?? false;
+          const isRawOpen = showRawPayloads[msg.id] ?? false;
 
           return (
             <div
@@ -220,67 +327,72 @@ export function AgentChat() {
                       : 'bg-brand-600 text-white shadow-md rounded-tr-none'
                   }`}
                 >
-                  {/* Tool Execution Pills Header (if agent called tools) */}
+                  {/* Tool Execution Header (if agent called tools) */}
                   {isAgent && hasTools && (
-                    <div className="mb-3 pb-2 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-[11px] text-slate-400 font-medium flex items-center gap-1">
-                          <Layers className="w-3 h-3 text-brand-400" />
-                          Tools Executed:
-                        </span>
-                        {msg.toolCalls!.map((tc, idx) => (
-                          <span
-                            key={idx}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-900 border border-slate-700 text-[11px] font-mono text-slate-300"
-                          >
-                            {renderToolIcon(tc.tool_name)}
-                            {tc.tool_name}
+                    <div className="mb-3 pb-2.5 border-b border-slate-800 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-[11px] text-slate-400 font-medium flex items-center gap-1">
+                            <Layers className="w-3 h-3 text-brand-400" />
+                            Executed Actions:
                           </span>
-                        ))}
+                          {msg.toolCalls!.map((tc, idx) => (
+                            <span
+                              key={idx}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-900 border border-slate-700 text-[11px] font-mono text-slate-300 font-medium"
+                            >
+                              {renderToolIcon(tc.tool_name)}
+                              {tc.tool_name}
+                            </span>
+                          ))}
+                        </div>
+
+                        <button
+                          onClick={() => toggleToolExpand(msg.id)}
+                          className="text-[11px] text-brand-400 hover:text-brand-300 flex items-center gap-1 transition"
+                        >
+                          <span>{isToolsExpanded ? "Hide Details" : "View Details"}</span>
+                          {isToolsExpanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                        </button>
                       </div>
 
-                      <button
-                        onClick={() => toggleToolExpand(msg.id)}
-                        className="text-[11px] text-brand-400 hover:text-brand-300 flex items-center gap-1 transition"
-                      >
-                        <span>{isToolsExpanded ? "Hide Telemetry" : "View Telemetry"}</span>
-                        {isToolsExpanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-                      </button>
+                      {/* Clean Summary Cards for Tools */}
+                      {isToolsExpanded && (
+                        <div className="space-y-2 pt-1 animate-fadeIn">
+                          {msg.toolCalls!.map((tc, idx) => renderCleanToolSummary(tc, idx))}
+
+                          {/* Raw Payload toggle */}
+                          <div className="pt-1 flex justify-end">
+                            <button
+                              onClick={() => toggleRawPayload(msg.id)}
+                              className="text-[10px] text-slate-500 hover:text-slate-300 flex items-center gap-1"
+                            >
+                              <Code2 className="w-3 h-3" />
+                              <span>{isRawOpen ? "Hide Raw Output" : "Show Raw Output"}</span>
+                            </button>
+                          </div>
+
+                          {isRawOpen && (
+                            <div className="space-y-2 pt-1">
+                              {msg.toolCalls!.map((tc, idx) => (
+                                <pre
+                                  key={idx}
+                                  className="p-2.5 bg-slate-950/90 rounded-lg text-[10px] text-slate-400 font-mono whitespace-pre-wrap max-h-36 overflow-y-auto border border-slate-800"
+                                >
+                                  {tc.tool_output}
+                                </pre>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   )}
 
                   {/* Message Text Content */}
-                  <div className="whitespace-pre-line font-sans">
+                  <div className="whitespace-pre-line font-sans leading-relaxed">
                     {msg.text}
                   </div>
-
-                  {/* Expanded Tool Trace Telemetry */}
-                  {isAgent && hasTools && isToolsExpanded && (
-                    <div className="mt-3 pt-3 border-t border-slate-800 space-y-2 animate-fadeIn">
-                      <div className="text-[11px] font-semibold text-slate-400 flex items-center gap-1">
-                        <Wrench className="w-3 h-3 text-brand-400" />
-                        Tool Invocation Outputs ({msg.toolCalls!.length})
-                      </div>
-
-                      {msg.toolCalls!.map((tc, idx) => (
-                        <div
-                          key={idx}
-                          className="bg-slate-950/80 rounded-lg p-2.5 border border-slate-800/80 space-y-1 text-xs"
-                        >
-                          <div className="flex items-center justify-between text-[11px]">
-                            <span className="font-mono font-bold text-brand-300 flex items-center gap-1">
-                              {renderToolIcon(tc.tool_name)} {tc.tool_name}
-                            </span>
-                          </div>
-                          {tc.tool_output && (
-                            <pre className="p-2 bg-slate-900/90 rounded text-[11px] text-slate-300 font-mono whitespace-pre-wrap max-h-36 overflow-y-auto border border-slate-800">
-                              {tc.tool_output}
-                            </pre>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  )}
                 </div>
 
                 {/* Message Footer Info */}
@@ -329,9 +441,9 @@ export function AgentChat() {
         </div>
       )}
 
-      {/* Quick Prompt Chips */}
+      {/* Quick Prompt Chips for the 5 Demo Scenarios */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs">
-        <span className="text-slate-500 whitespace-nowrap">Try:</span>
+        <span className="text-slate-500 whitespace-nowrap font-medium">Demo Scenarios:</span>
         {AGENT_PROMPTS.map((p, idx) => (
           <button
             key={idx}
@@ -357,7 +469,7 @@ export function AgentChat() {
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Ask a policy question, check an order ID (e.g. ORD-1001), or request a calculation..."
+          placeholder="Ask a policy question, check an order ID (e.g. ORD-1002), or request a calculation..."
           disabled={loading}
           className="w-full bg-slate-900/90 border border-slate-800 rounded-xl pl-4 pr-28 py-3.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-500/50 focus:border-brand-500 transition shadow-lg"
         />

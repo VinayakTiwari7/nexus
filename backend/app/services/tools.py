@@ -106,6 +106,17 @@ def calculator(expression: str) -> str:
     clean_expr = expression.strip().replace("$", "").replace("₹", "").replace("€", "").replace("£", "")
     # Remove commas only when used as thousand separators (e.g. 1,000 -> 1000)
     clean_expr = re.sub(r'(?<=\d),(?=\d{3}\b)', '', clean_expr)
+
+    # Convert natural percent syntax e.g. "18% of 42500" to "42500 * (18 / 100)"
+    percent_of_match = re.search(r'(\d+(?:\.\d+)?)\s*%\s*(?:of|\*)\s*(\d+(?:\.\d+)?)', clean_expr, re.IGNORECASE)
+    if percent_of_match:
+        pct = percent_of_match.group(1)
+        base = percent_of_match.group(2)
+        clean_expr = f"{base} * ({pct} / 100)"
+    else:
+        # Replace standalone percentages like 18% with (18 / 100)
+        clean_expr = re.sub(r'(\d+(?:\.\d+)?)\s*%', r'(\1 / 100)', clean_expr)
+
     try:
         parsed = ast.parse(clean_expr, mode='eval')
         result = _safe_eval_node(parsed.body)

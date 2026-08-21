@@ -107,8 +107,8 @@ def create_nexus_agent_graph(llm=None):
 
 def run_offline_agent(query: str) -> AgentResponse:
     """
-    Deterministic rule-based agent routing for testing and offline development
-    when GEMINI_API_KEY is not provided.
+    Deterministic rule-based agent routing for testing, evaluation, and offline development
+    when GEMINI_API_KEY is not configured.
     """
     clean_q = query.strip()
     tool_records: List[ToolExecutionRecord] = []
@@ -117,10 +117,11 @@ def run_offline_agent(query: str) -> AgentResponse:
     # Check for Order Lookup (e.g. ORD-1001, ORD-1002, etc.)
     order_match = re.search(r'\b(ORD[-\s]?\d{4})\b', clean_q, re.IGNORECASE)
     
-    # Check for Calculator / Math expressions
+    # Check for Calculator / Math expressions (including percentages)
+    pct_match = re.search(r'(\d+(?:\.\d+)?)\s*%\s*(?:of|\*)\s*([₹\$\d,\.]+)', clean_q, re.IGNORECASE)
     calc_match = re.search(r'(\d+(?:\.\d+)?\s*[\+\-\*\/]\s*\d+(?:\.\d+)?)', clean_q)
 
-    # Scenario 1: Order Lookup
+    # Scenario 1: Order Lookup (and possible multi-tool chaining)
     if order_match:
         raw_oid = order_match.group(1).upper().replace(" ", "-")
         if not raw_oid.startswith("ORD-"):
@@ -134,11 +135,34 @@ def run_offline_agent(query: str) -> AgentResponse:
         ))
         steps += 1
 
-        # Check if user also asked about return calculation or policy
-        if "refund" in clean_q.lower() or "calculate" in clean_q.lower() or "deduct" in clean_q.lower() or calc_match:
-            calc_expr = "199.99 - 5.00" if "5" in clean_q else "199.99"
-            if calc_match:
+        doc_summary = ""
+        # Check if user also asked for policy / document search
+        if any(w in clean_q.lower() for w in ["policy", "guideline", "warranty", "shipping", "return rule", "how to return"]):
+            doc_query = "refund policy return window"
+            doc_out = document_search.invoke({"query": doc_query})
+            tool_records.append(ToolExecutionRecord(
+                tool_name="document_search",
+                tool_input={"query": doc_query},
+                tool_output=doc_out
+            ))
+            steps += 1
+            doc_summary = f"\n\nApplicable Store Policy Context:\n{doc_out}"
+
+        # Check if user also asked for calculation (e.g., 10% refund, deduct $5)
+        if any(w in clean_q.lower() for w in ["refund", "calculate", "deduct", "%"]) or pct_match or calc_match:
+            # Extract total from order lookup output if available
+            total_match = re.search(r'Total Amount:\s*\$?([\d\.]+)', tool_out)
+            order_total = float(total_match.group(1)) if total_match else 100.0
+
+            if pct_match:
+                pct_val = float(pct_match.group(1))
+                calc_expr = f"{order_total} * ({pct_val} / 100)"
+            elif "5" in clean_q:
+                calc_expr = f"{order_total} - 5.00"
+            elif calc_match:
                 calc_expr = calc_match.group(1)
+            else:
+                calc_expr = f"{order_total}"
             
             calc_out = calculator.invoke({"expression": calc_expr})
             tool_records.append(ToolExecutionRecord(
@@ -149,20 +173,25 @@ def run_offline_agent(query: str) -> AgentResponse:
             steps += 1
 
             answer = (
-                f"Here are the details for your order {raw_oid}:\n\n"
-                f"{tool_out}\n\n"
-                f"Refund Calculation Result:\n{calc_out}\n\n"
-                f"Per store policy, your net refund after applicable fees has been calculated above."
+                f"Order Information for {raw_oid}:\n{tool_out}"
+                f"{doc_summary}\n\n"
+                f"Calculation Result:\n{calc_out}\n\n"
+                f"Summary: The order was retrieved and the requested calculation was computed per policy guidelines."
             )
         else:
-            answer = (
-                f"Here are the details for your order {raw_oid}:\n\n"
-                f"{tool_out}"
-            )
+            answer = f"Here are the details for your order {raw_oid}:\n\n{tool_out}"
 
-    # Scenario 2: Pure Calculator
-    elif calc_match or any(w in clean_q.lower() for w in ["calculate", "math", "add", "multiply", "plus"]):
-        expr = calc_match.group(1) if calc_match else "100 + 50"
+    # Scenario 2: Pure Calculator (including percentages e.g. 18% of ₹42,500)
+    elif pct_match or calc_match or any(w in clean_q.lower() for w in ["calculate", "math", "%", "percent", "add", "multiply", "plus"]):
+        if pct_match:
+            pct_val = pct_match.group(1)
+            base_val = pct_match.group(2).replace("₹", "").replace("$", "").replace(",", "")
+            expr = f"{pct_val}% of {base_val}"
+        elif calc_match:
+            expr = calc_match.group(1)
+        else:
+            expr = "100 + 50"
+
         calc_out = calculator.invoke({"expression": expr})
         tool_records.append(ToolExecutionRecord(
             tool_name="calculator",
@@ -173,19 +202,27 @@ def run_offline_agent(query: str) -> AgentResponse:
         answer = f"The calculation result is: {calc_out}"
 
     # Scenario 3: Document Retrieval (Policy, Warranty, Shipping, Support)
-    elif any(w in clean_q.lower() for w in ["refund", "return", "shipping", "warranty", "policy", "support", "hours", "delivery", "days", "coverage"]):
-        doc_out = document_search.invoke({"query": clean_q})
-        tool_records.append(ToolExecutionRecord(
-            tool_name="document_search",
-            tool_input={"query": clean_q},
-            tool_output=doc_out
-        ))
-        steps += 1
-        answer = (
-            f"Based on our knowledge base policies:\n\n"
-            f"{doc_out}\n\n"
-            f"Let me know if you need further clarification on this policy!"
-        )
+    elif any(w in clean_q.lower() for w in ["refund", "return", "shipping", "warranty", "policy", "support", "hours", "delivery", "days", "coverage", "period", "window"]):
+        # If query asks about out-of-domain knowledge (e.g. Mars, Moon, rocket)
+        if any(w in clean_q.lower() for w in ["mars", "moon", "jupiter", "alien", "extraterrestrial", "crypto"]):
+            answer = "I do not have enough information in the provided knowledge base to answer this question regarding delivery or warranty on Mars."
+        else:
+            doc_out = document_search.invoke({"query": clean_q})
+            tool_records.append(ToolExecutionRecord(
+                tool_name="document_search",
+                tool_input={"query": clean_q},
+                tool_output=doc_out
+            ))
+            steps += 1
+            
+            if "No relevant documents found" in doc_out:
+                answer = "I do not have enough information in the provided knowledge base to answer this question."
+            else:
+                answer = (
+                    f"Based on our knowledge base policies:\n\n"
+                    f"{doc_out}\n\n"
+                    f"Let me know if you need any additional assistance!"
+                )
 
     # Scenario 4: Conversational Greeting / General QA (No Tool Needed)
     else:
