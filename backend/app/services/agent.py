@@ -276,8 +276,9 @@ class NexusAgentService:
         try:
             from langchain_google_genai import ChatGoogleGenerativeAI
             
+            clean_model = self.llm_model.replace("models/", "") if self.llm_model else "gemini-1.5-flash"
             llm = ChatGoogleGenerativeAI(
-                model=self.llm_model,
+                model=clean_model,
                 google_api_key=api_key,
                 temperature=0.1
             ).bind_tools(ALL_TOOLS)
