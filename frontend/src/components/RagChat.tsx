@@ -125,7 +125,7 @@ export function RagChat() {
               </span>
             </div>
             <p className="text-xs text-slate-400">
-              Model: <code className="text-slate-300 font-mono">{statusInfo?.embedding.model_name || "models/text-embedding-004"}</code> &bull; LLM: <code className="text-slate-300 font-mono">{statusInfo?.llm.model_name || "gemini-1.5-flash"}</code>
+              Model: <code className="text-slate-300 font-mono">{statusInfo?.embedding.model_name || "models/text-embedding-004"}</code> &bull; LLM: <code className="text-slate-300 font-mono">{statusInfo?.llm.model_name || "gemini-2.0-flash"}</code>
             </p>
           </div>
         </div>
