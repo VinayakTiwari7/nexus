@@ -13,7 +13,7 @@ class Settings(BaseSettings):
 
     # Gemini LLM settings
     GEMINI_API_KEY: Optional[str] = None
-    GEMINI_MODEL: str = "gemini-2.0-flash"
+    GEMINI_MODEL: str = "gemini-3.6-flash"
 
     # Embedding & Retrieval settings
     EMBEDDING_MODEL: str = "models/text-embedding-004"

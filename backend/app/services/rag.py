@@ -127,7 +127,7 @@ class RAGPipeline:
             from langchain_google_genai import ChatGoogleGenerativeAI
             from langchain_core.messages import HumanMessage
 
-            clean_model = self.llm_model.replace("models/", "") if self.llm_model else "gemini-2.0-flash"
+            clean_model = self.llm_model.replace("models/", "") if self.llm_model else "gemini-3.6-flash"
             llm = ChatGoogleGenerativeAI(
                 model=clean_model,
                 google_api_key=api_key,
