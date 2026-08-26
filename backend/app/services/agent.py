@@ -246,6 +246,27 @@ def run_offline_agent(query: str) -> AgentResponse:
 # Main Nexus Agent Service
 # ==========================================
 
+def normalize_message_content(content: Any) -> str:
+    """Normalize message content to a plain string, handling list of text blocks or dicts."""
+    if content is None:
+        return ""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts = []
+        for item in content:
+            if isinstance(item, str):
+                parts.append(item)
+            elif isinstance(item, dict) and "text" in item:
+                parts.append(str(item["text"]))
+            elif hasattr(item, "text"):
+                parts.append(str(item.text))
+            else:
+                parts.append(str(item))
+        return "".join(parts) if parts else ""
+    return str(content)
+
+
 class NexusAgentService:
     """Orchestration service for the Nexus LangGraph Agent."""
 
@@ -290,7 +311,7 @@ class NexusAgentService:
 
             messages = result_state.get("messages", [])
             last_message = messages[-1] if messages else None
-            final_answer = last_message.content if last_message else "No response generated."
+            final_answer = normalize_message_content(last_message.content) if last_message else "No response generated."
 
             # Extract tool execution records from state history
             tool_records: List[ToolExecutionRecord] = []
@@ -301,7 +322,7 @@ class NexusAgentService:
                         ToolExecutionRecord(
                             tool_name=tool_name,
                             tool_input={},
-                            tool_output=str(msg.content)
+                            tool_output=normalize_message_content(msg.content)
                         )
                     )
                 elif hasattr(msg, "tool_calls") and msg.tool_calls:

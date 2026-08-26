@@ -77,6 +77,27 @@ class RAGResponse(BaseModel):
     no_context_found: bool = False
 
 
+def normalize_message_content(content: Any) -> str:
+    """Normalize message content to a plain string, handling list of text blocks or dicts."""
+    if content is None:
+        return ""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts = []
+        for item in content:
+            if isinstance(item, str):
+                parts.append(item)
+            elif isinstance(item, dict) and "text" in item:
+                parts.append(str(item["text"]))
+            elif hasattr(item, "text"):
+                parts.append(str(item.text))
+            else:
+                parts.append(str(item))
+        return "".join(parts) if parts else ""
+    return str(content)
+
+
 class RAGPipeline:
     """
     End-to-End Retrieval-Augmented Generation Pipeline.
@@ -134,7 +155,7 @@ class RAGPipeline:
                 temperature=0.2
             )
             response = llm.invoke([HumanMessage(content=prompt)])
-            return response.content if hasattr(response, "content") else str(response)
+            return normalize_message_content(response.content) if hasattr(response, "content") else str(response)
         except Exception as e:
             logger.error(f"Gemini LLM invocation failed: {e}")
             return f"Error communicating with Gemini LLM: {str(e)}"
