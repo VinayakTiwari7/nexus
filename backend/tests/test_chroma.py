@@ -1,5 +1,3 @@
-import os
-import pytest
 from fastapi.testclient import TestClient
 from app.main import app
 from app.services.ingestion import process_and_store_document, list_ingested_documents, delete_ingested_document

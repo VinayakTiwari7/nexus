@@ -86,8 +86,8 @@ def extract_text_from_file(filename: str, file_bytes: bytes, ext: str) -> Tuple[
                 
                 # If this section only contains the heading itself without body text and next section exists, skip it
                 non_heading_lines = [
-                    l for l in section_text.splitlines()
-                    if l.strip() and not re.match(r'^#{1,6}\s+', l.strip())
+                    line for line in section_text.splitlines()
+                    if line.strip() and not re.match(r'^#{1,6}\s+', line.strip())
                 ]
                 if not non_heading_lines and idx + 1 < len(heading_matches):
                     continue

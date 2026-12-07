@@ -1,6 +1,4 @@
-import pytest
 import chromadb
-from unittest.mock import patch, MagicMock
 from fastapi.testclient import TestClient
 from app.main import app
 from app.services.ingestion import process_and_store_document, delete_ingested_document
@@ -9,8 +7,7 @@ from app.services.rag import (
     build_rag_context,
     format_rag_prompt,
     RAGPipeline,
-    SourceCitation,
-    ask_rag
+    SourceCitation
 )
 
 client = TestClient(app)

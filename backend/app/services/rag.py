@@ -1,10 +1,10 @@
 import logging
 from typing import List, Dict, Any, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 from app.core.config import settings
 from app.services.embedding import get_embedding_info
-from app.services.retrieval import RetrievalService, RetrievalChunk, RetrievalResult
+from app.services.retrieval import RetrievalService, RetrievalChunk
 
 logger = logging.getLogger(__name__)
 

@@ -1,12 +1,10 @@
 import logging
 import re
-from typing import List, Dict, Any, Optional, Sequence
+from typing import List, Dict, Any, Optional
 from pydantic import BaseModel, Field
 
 from langchain_core.messages import (
-    BaseMessage,
     HumanMessage,
-    AIMessage,
     SystemMessage,
     ToolMessage
 )
@@ -14,8 +12,7 @@ from langgraph.graph import StateGraph, MessagesState, START, END
 from langgraph.prebuilt import ToolNode
 
 from app.core.config import settings
-from app.services.tools import ALL_TOOLS, TOOLS_BY_NAME, document_search, calculator, order_lookup
-from app.services.rag import SourceCitation
+from app.services.tools import ALL_TOOLS, document_search, calculator, order_lookup
 
 logger = logging.getLogger(__name__)
 

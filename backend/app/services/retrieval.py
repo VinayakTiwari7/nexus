@@ -2,7 +2,7 @@ from typing import List, Dict, Any, Optional
 from pydantic import BaseModel, Field
 from app.core.config import settings
 from app.core.database import get_knowledge_collection
-from app.services.embedding import get_embedding_provider, EmbeddingError
+from app.services.embedding import get_embedding_provider
 
 
 class RetrievalChunk(BaseModel):

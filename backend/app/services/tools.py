@@ -1,7 +1,7 @@
 import ast
 import operator
 import re
-from typing import Dict, Any, List
+from typing import Dict, Any
 from langchain_core.tools import tool
 from app.services.retrieval import RetrievalService
 
