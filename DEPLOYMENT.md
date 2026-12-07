@@ -73,3 +73,21 @@ cd nexus
 docker compose up --build
 ```
 Open `http://localhost:8000` in your browser.
+
+---
+
+## ⚙️ Automated CI/CD (GitHub Actions + Render Deploy Hook)
+
+The workflow in `.github/workflows/ci-cd.yml` runs on every push and pull request:
+1. **Backend**: Installs `backend/requirements.txt` + `ruff`, runs `ruff check app tests`, and runs `pytest -v`.
+2. **Frontend**: Runs `npm ci`, `npx tsc --noEmit`, and `npm run build`.
+3. **Docker**: Builds the multi-stage `Dockerfile` after both checks pass.
+4. **Deploy (on merge/push to `main`)**: Sends a `POST` request to your Render Deploy Hook.
+
+### One-Time Setup for CI-Gated Render Deploys:
+1. In **Render Dashboard → Your Service → Settings**:
+   - Set **Auto-Deploy** to **No** (so broken commits aren't deployed before CI passes).
+   - Copy the **Deploy Hook** URL.
+2. In **GitHub Repository → Settings → Secrets and variables → Actions**:
+   - Create a new repository secret named `RENDER_DEPLOY_HOOK_URL` and paste the URL.
+
