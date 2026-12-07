@@ -1,0 +1,32 @@
+# Git & CI
+.git
+.github
+.gitignore
+
+# Python virtual environments & caches
+**/.venv
+**/venv
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+
+# Local environment files & vector DB data
+.env
+**/.env
+backend/data/
+chroma_db/
+
+# Node dependencies & build artifacts (rebuilt in Docker Stage 1)
+frontend/node_modules
+frontend/dist
+
+# Root documentation (keep backend/sample_docs/*.md intact)
+README.md
+DEPLOYMENT.md
+NEXUS_COMPLETE_NOTES.md
+
+# IDE / OS
+.vscode
+.idea
+.DS_Store
+Thumbs.db
